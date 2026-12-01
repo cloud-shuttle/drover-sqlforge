@@ -28,8 +28,9 @@ const env = "prod"
 // generate fixed-size data; -1 means "non-empty" for models grouped by
 // now()-relative dates, whose row counts depend on the time of day.
 // int_customer_sessions is checked separately: stg_events spans the last
-// 1000 minutes, grouped by user and calendar day, so the count is 100 on
-// one day and 200 when that window crosses midnight.
+// 1000 minutes, grouped by user and calendar day. One calendar day is 100
+// rows. A window that crosses midnight is anywhere from 101 to 200, because
+// not every user has an event on both sides of midnight.
 var wantRows = map[string]int{
 	"sqlforge__prod_staging.stg_users":            100,
 	"sqlforge__prod_staging.stg_events":           1000,
@@ -222,8 +223,8 @@ func TestConsumerSmoke(t *testing.T) {
 	var sessions int
 	if err := db.QueryRow("SELECT COUNT(*) FROM sqlforge__prod_intermediate.int_customer_sessions").Scan(&sessions); err != nil {
 		t.Errorf("count int_customer_sessions: %v", err)
-	} else if sessions != 100 && sessions != 200 {
-		t.Errorf("sqlforge__prod_intermediate.int_customer_sessions: %d rows, want 100 or 200", sessions)
+	} else if sessions < 100 || sessions > 200 {
+		t.Errorf("sqlforge__prod_intermediate.int_customer_sessions: %d rows, want 100..200", sessions)
 	}
 
 	// daily_active_users by country: the example only has US users.
